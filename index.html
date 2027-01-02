@@ -1,16 +1,43 @@
 <!DOCTYPE html>
 <html>
     <head>
-        <title>CRUD task Application</title>
+        <title>CRUD Task Application</title>
         <script src="script.js" defer></script>
+        <style>
+            table {
+                border-collapse: collapse;
+                margin-top: 20px;
+            }
+
+            th,
+            td {
+                border: 1px solid #777;
+                padding: 8px;
+            }
+        </style>
     </head>
 <body>
     <form name="reg-frm" onsubmit="formvalidate(event)">
-        <input type="text" name="firstname" id="firstname" required><br>
-        <input type="text" name="lastname" id="lastname" required><br>
-        <input type="email" name="emailId" id="email" required><br>
-        <input type="password" name="password" id="password" required><br>
-        <input type ="submit" name="submit">   
+        <input type="text" name="firstname" id="firstname" placeholder="First name" required><br>
+        <input type="text" name="lastname" id="lastname" placeholder="Last name" required><br>
+        <input type="email" name="emailId" id="email" placeholder="Email" required><br>
+        <input type="password" name="password" id="password" placeholder="Password" required><br>
+        <input type="submit" id="submit-button" value="Register">
+        <button type="button" id="cancel-edit" hidden onclick="resetForm()">Cancel Edit</button>
     </form>
+
+    <h2>Users</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>First name</th>
+                <th>Last name</th>
+                <th>Email</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="users-table-body"></tbody>
+    </table>
 </body>
 </html>
