@@ -13,42 +13,123 @@ const db = mysql.createConnection({
     user: "root",
     password: "",
     database: "crudnodejs"
-});
+}).promise();
 
-db.connect((err) => {
-    if (err) {
-        console.error("MySQL connection failed:", err.message);
-    } else {
+async function connectToDatabase() {
+    try {
+        await db.connect();
         console.log("MySQL connected");
+    } catch (error) {
+        console.error("MySQL connection failed:", error.message);
     }
-});
+}
 
-app.post("/register", (req, res) => {
-    const { firstname, lastname, email, password } = req.body;
-    const fields = [firstname, lastname, email, password];
+connectToDatabase();
 
-    if (fields.some((field) => typeof field !== "string" || field.trim() === "")) {
-        return res.status(400).json({ message: "All fields are required" });
-    }
+app.post("/register", async (req, res) => {
+    try {
+        const { firstname, lastname, email, password } = req.body;
+        const fields = [firstname, lastname, email, password];
 
-    const insSql = "INSERT INTO users(firstname, lastname, email, password) VALUES (?, ?, ?, ?)";
-    db.query(insSql, fields, (err) => {
-        if (err) {
-            console.error("Error inserting data:", err);
-
-            if (err.code === "ER_DUP_ENTRY") {
-                return res.status(409).json({ message: "Email already registered" });
-            }
-
-            if (["ECONNREFUSED", "PROTOCOL_CONNECTION_LOST"].includes(err.code)) {
-                return res.status(503).json({ message: "Database unavailable" });
-            }
-
-            return res.status(500).json({ message: "Unable to register user" });
+        if (fields.some((field) => typeof field !== "string" || field.trim() === "")) {
+            return res.status(400).json({ message: "All fields are required" });
         }
 
+        const sql = "INSERT INTO users(firstname, lastname, email, password) VALUES (?, ?, ?, ?)";
+        await db.query(sql, fields);
+
         return res.status(201).json({ message: "User registered successfully" });
-    });
+    } catch (error) {
+        console.error("Error inserting data:", error);
+
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({ message: "Email already registered" });
+        }
+
+        return res.status(500).json({ message: "Unable to register user" });
+    }
+});
+
+app.get("/users", async (req, res) => {
+    try {
+        const [users] = await db.query(
+            "SELECT id, firstname, lastname, email FROM users ORDER BY id"
+        );
+        return res.status(200).json(users);
+    } catch (error) {
+        console.error("Error fetching users:", error);
+        return res.status(500).json({ message: "Unable to fetch users" });
+    }
+});
+
+app.put("/users/:id", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { firstname, lastname, email, password } = req.body;
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid user id" });
+        }
+
+        if (
+            typeof firstname !== "string" ||
+            typeof lastname !== "string" ||
+            typeof email !== "string" ||
+            firstname.trim() === "" ||
+            lastname.trim() === "" ||
+            email.trim() === ""
+        ) {
+            return res.status(400).json({ message: "Firstname, lastname, and email are required" });
+        }
+
+        let sql;
+        let values;
+
+        if (typeof password === "string" && password.trim() !== "") {
+            sql = "UPDATE users SET firstname = ?, lastname = ?, email = ?, password = ? WHERE id = ?";
+            values = [firstname.trim(), lastname.trim(), email.trim(), password, id];
+        } else {
+            sql = "UPDATE users SET firstname = ?, lastname = ?, email = ? WHERE id = ?";
+            values = [firstname.trim(), lastname.trim(), email.trim(), id];
+        }
+
+        const [result] = await db.query(sql, values);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        return res.status(200).json({ message: "User updated successfully" });
+    } catch (error) {
+        console.error("Error updating user:", error);
+
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({ message: "Email already registered" });
+        }
+
+        return res.status(500).json({ message: "Unable to update user" });
+    }
+});
+
+app.delete("/users/:id", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ message: "Invalid user id" });
+        }
+
+        const [result] = await db.query("DELETE FROM users WHERE id = ?", [id]);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        return res.status(200).json({ message: "User deleted successfully" });
+    } catch (error) {
+        console.error("Error deleting user:", error);
+        return res.status(500).json({ message: "Unable to delete user" });
+    }
 });
 
 app.use((err, req, res, next) => {
